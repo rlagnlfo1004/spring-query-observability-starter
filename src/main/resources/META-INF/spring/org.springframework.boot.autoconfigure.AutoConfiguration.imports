@@ -1,1 +1,2 @@
 io.github.rlagnlfo1004.queryobservability.QueryObservabilityAutoConfiguration
+io.github.rlagnlfo1004.queryobservability.QueryObservabilityBoot3HibernateAutoConfiguration

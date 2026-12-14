@@ -112,6 +112,8 @@ JDBC로 넘어간 SQL:           select o1_0.id,o1_0.member_id from orders o1_0 
 
 ## 요구 사항
 
-- Java 17
-- Spring Boot 4.1
-- Hibernate 7 (`spring-boot-starter-data-jpa`)
+- Java 17 이상
+- Spring Boot 3.4 이상의 3.x, 또는 Spring Boot 4.x
+- `spring-boot-starter-data-jpa` (Spring Boot 3은 Hibernate 6, Spring Boot 4는 Hibernate 7)
+
+Spring Boot 3과 4는 `HibernatePropertiesCustomizer`의 패키지가 다릅니다. 스타터 jar에는 두 버전용 자동 구성이 모두 들어 있고, 서비스의 Spring Boot 버전에 맞는 쪽만 켜집니다. 빌드할 때 Spring Boot 3.4.4와 4.1.0으로 각각 테스트합니다(`./gradlew test boot3Test`).

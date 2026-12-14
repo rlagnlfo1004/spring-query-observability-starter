@@ -13,22 +13,50 @@ java {
     withSourcesJar()
 }
 
+// Spring Boot 3 와 4 를 함께 지원한다. 두 버전은 HibernatePropertiesCustomizer 의 패키지가 다르다.
+// main 은 Boot 4 로 컴파일하고, Boot 3 전용 자동 구성(src/boot3)은 Boot 3 로 따로 컴파일해 같은 jar 에 넣는다.
+// boot3Test 는 Boot 3 의존성만으로 jar 의 내용물(main + boot3)을 띄워서 Boot 3 서비스에서도 동작하는지 확인한다.
+def boot3Version = '3.4.4'
+def boot4Version = '4.1.0'
+
+sourceSets {
+    boot3 {
+        compileClasspath += sourceSets.main.output
+    }
+    // 배포 jar 에는 boot3 클래스도 들어 있으므로 Boot 4 테스트도 그 상태로 돌린다.
+    test {
+        runtimeClasspath += sourceSets.boot3.output
+    }
+    boot3Test {
+        compileClasspath += sourceSets.main.output + sourceSets.boot3.output
+        runtimeClasspath += sourceSets.main.output + sourceSets.boot3.output
+    }
+}
+
 repositories {
     mavenCentral()
 }
 
 dependencyManagement {
     imports {
-        mavenBom 'org.springframework.boot:spring-boot-dependencies:4.1.0'
+        mavenBom "org.springframework.boot:spring-boot-dependencies:${boot4Version}"
+    }
+    configurations(project.configurations.boot3CompileClasspath, project.configurations.boot3TestCompileClasspath,
+            project.configurations.boot3TestRuntimeClasspath) {
+        imports {
+            mavenBom "org.springframework.boot:spring-boot-dependencies:${boot3Version}"
+        }
     }
 }
 
 dependencies {
-    api 'org.springframework.boot:spring-boot-autoconfigure'
-    api 'org.slf4j:slf4j-api'
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
     // 서비스가 이미 가지고 있는 의존성이다. 스타터가 대신 끌고 들어가지 않도록 compileOnly 로 둔다.
+    // spring-boot-autoconfigure 를 api 로 두면 배포 POM 에 Boot 4 버전이 박혀서, BOM 을 platform() 으로 가져오는
+    // Boot 3 서비스에서는 Gradle 이 높은 버전(4.x)을 골라 Boot 3 와 4 jar 가 섞인다.
+    compileOnly 'org.springframework.boot:spring-boot-autoconfigure'
+    compileOnly 'org.slf4j:slf4j-api'
     compileOnly 'org.hibernate.orm:hibernate-core'
     compileOnly 'org.springframework.boot:spring-boot-hibernate'
     compileOnly 'org.springframework:spring-webmvc'
@@ -42,6 +70,36 @@ dependencies {
     testImplementation 'io.micrometer:micrometer-core'
     testRuntimeOnly 'com.h2database:h2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    boot3CompileOnly 'org.springframework.boot:spring-boot-autoconfigure'
+    boot3CompileOnly 'org.hibernate.orm:hibernate-core'
+
+    boot3TestImplementation 'org.springframework.boot:spring-boot-starter-test'
+    boot3TestImplementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    boot3TestImplementation 'org.springframework.boot:spring-boot-starter-web'
+    boot3TestImplementation 'org.springframework.boot:spring-boot-starter-actuator'
+    boot3TestRuntimeOnly 'com.h2database:h2'
+    boot3TestRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('jar') {
+    from sourceSets.boot3.output
+}
+
+tasks.named('sourcesJar') {
+    from sourceSets.boot3.allSource
+}
+
+def boot3Test = tasks.register('boot3Test', Test) {
+    description = 'Spring Boot 3 의존성으로 스타터를 띄워 테스트한다.'
+    group = 'verification'
+    testClassesDirs = sourceSets.boot3Test.output.classesDirs
+    classpath = sourceSets.boot3Test.runtimeClasspath
+    useJUnitPlatform()
+}
+
+tasks.named('check') {
+    dependsOn boot3Test
 }
 
 tasks.named('test') {
